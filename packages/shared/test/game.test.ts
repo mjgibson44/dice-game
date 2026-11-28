@@ -152,19 +152,42 @@ describe("live dice (the A/B/C/D example from the rules)", () => {
 describe("winning on exactly 10,000", () => {
   const at9800 = () => newGame(["A", "B"], { A: { score: 9800, onBoard: true }, B: onBoard });
 
-  it("can't set aside dice that would go over", () => {
-    const g = ok(roll(at9800(), [1, 1, 1, 2, 3]));
-    expect(keep(g, [0, 1, 2])).toMatchObject({ ok: false }); // 1000 is over
-    expect(keep(g, [0])).toMatchObject({ ok: true }); // 100 leaves room to keep rolling
+  /** A at 9,800 who has set aside one 1 this turn: 100 more to win, four dice to roll. */
+  const needs100 = () => rollKeep(at9800(), [1, 2, 3, 6, 6], [0]);
+
+  const expectTurnLost = (g: GameState) => {
+    expect(g.phase).toBe("turn-over");
+    expect(g.turn?.crapOutReason).toBe("over-target");
+    expect(g.players[0]?.score).toBe(9800);
+  };
+
+  it("a roll that scores more than needed ends the turn with nothing", () => {
+    expectTurnLost(ok(roll(at9800(), [1, 1, 1, 2, 3]))); // 1000 showing, 200 needed
+    expectTurnLost(ok(roll(at9800(), [1, 1, 5, 4, 4]))); // 250 showing: the two 1s can't be picked out
   });
 
-  it("can't pick out dice to land on 10,000 when the whole roll scores more", () => {
-    // Three 1s show 1000: two of them would make exactly 200, but every scoring die counts.
-    expect(keep(ok(roll(at9800(), [1, 1, 1, 2, 3])), [0, 1])).toMatchObject({ ok: false });
-    // 1, 1, 5 show 250: the two 1s can't finish it either.
-    const g = ok(roll(at9800(), [1, 1, 5, 4, 4]));
-    expect(keep(g, [0, 1])).toMatchObject({ ok: false });
-    expect(keep(g, [0, 2])).toMatchObject({ ok: true }); // 150, keep rolling
+  it("needing 100, two 1s end the turn: one of them can't be picked out to win", () => {
+    expectTurnLost(ok(roll(needs100(), [1, 1, 3, 4])));
+  });
+
+  it("needing 100, a 1, 1, 5 roll ends the turn too: the 5 can't be kept to roll on", () => {
+    expectTurnLost(ok(roll(needs100(), [1, 1, 5, 4])));
+  });
+
+  it("needing 100, a lone 5 can be kept to roll again", () => {
+    const g = rollKeep(needs100(), [5, 2, 2, 6], [0]);
+    expect(g.phase).toBe("playing");
+    expect(g.turn).toMatchObject({ turnPoints: 150, diceToRoll: 3 });
+  });
+
+  it("needing 50, two 5s end the turn with nothing", () => {
+    const g = rollKeep(needs100(), [5, 2, 2, 6], [0]); // 9950, needs exactly 50
+    expectTurnLost(ok(roll(g, [5, 5, 2])));
+  });
+
+  it("a roll that scores more ends the turn even when no pick would land on 10,000", () => {
+    const g = rollKeep(at9800(), [5, 2, 2, 4, 6], [0]); // needs 150
+    expectTurnLost(ok(roll(g, [1, 1, 4, 6]))); // 200 showing: one 1 would leave 50, but every die counts
   });
 
   it("lands on 10,000 when the whole roll scores exactly what's needed", () => {
@@ -175,9 +198,9 @@ describe("winning on exactly 10,000", () => {
     expect(g.players[0]?.score).toBe(10_000);
   });
 
-  it("plays out the 9800 example: one 1, then a 5, then a single 5 to win", () => {
-    let g = rollKeep(at9800(), [1, 1, 1, 2, 3], [0]); // 9900
-    g = rollKeep(g, [5, 2, 3, 4], [0]); // 9950, three dice left
+  it("plays out a finish over three rolls: a 1, then a 5, then a single 5 to win", () => {
+    let g = needs100(); // 9900
+    g = rollKeep(g, [5, 2, 2, 6], [0]); // 9950, three dice left
     g = rollKeep(g, [5, 2, 3], [0]); // a single 5 -> 10,000
     g = ok(bankTurn(g));
     expect(g.phase).toBe("finished");
@@ -185,37 +208,10 @@ describe("winning on exactly 10,000", () => {
     expect(g.players[0]?.score).toBe(10_000);
   });
 
-  it("needing 50, two 5s end the turn with nothing", () => {
-    let g = rollKeep(at9800(), [1, 1, 1, 2, 3], [0]);
-    g = rollKeep(g, [5, 2, 3, 4], [0]); // 9950, needs exactly 50
-    g = ok(roll(g, [5, 5, 2]));
-    expect(g.phase).toBe("turn-over");
-    expect(g.turn?.crapOutReason).toBe("not-exact");
-    expect(g.players[0]?.score).toBe(9800);
-  });
-
-  it("plays out the 1, 1, 5, 4, 4 example: keep 1 and 5, then 1, 5, 4 craps out", () => {
-    let g = rollKeep(at9800(), [1, 1, 5, 4, 4], [0, 2]); // 150, three dice left, needs 50
-    g = ok(roll(g, [1, 5, 4])); // the 5 alone would finish, but the 1 counts too
-    expect(g.phase).toBe("turn-over");
-    expect(g.turn?.crapOutReason).toBe("not-exact");
-    expect(g.players[0]?.score).toBe(9800);
-  });
-
-  it("can still set aside less and keep rolling when the roll scores more than needed", () => {
-    let g = rollKeep(at9800(), [1, 2, 3, 4, 6], [0]); // 100, four dice left, needs 100
-    g = ok(roll(g, [5, 5, 2, 3])); // shows 100: two 5s land on it exactly
+  it("can set aside less than a roll that scores exactly what's needed, and roll on", () => {
+    const g = ok(roll(needs100(), [5, 5, 2, 3])); // shows 100: two 5s land on it exactly
     expect(keep(g, [0, 1])).toMatchObject({ ok: true });
     expect(keep(g, [0])).toMatchObject({ ok: true }); // or just one, and roll on
-  });
-
-  it("a roll where every scoring choice goes over ends the turn with nothing", () => {
-    let g = rollKeep(at9800(), [1, 1, 1, 2, 3], [0]);
-    g = rollKeep(g, [5, 2, 3, 4], [0]); // 9950, needs exactly 50
-    g = ok(roll(g, [1, 2, 3]));
-    expect(g.phase).toBe("turn-over");
-    expect(g.turn?.crapOutReason).toBe("over-target");
-    expect(g.players[0]?.score).toBe(9800);
   });
 
   it("live dice are dead when they'd leave no room under 10,000", () => {
