@@ -125,11 +125,18 @@ describe("the exact roll rule", () => {
     expect(roll(need150, [1, 1, 4, 4, 6])).toMatchObject({ phase: "crapped-out", crapOutReason: "over-target" });
   });
 
-  it("a roll that scores the room or less is the player's to pick from", () => {
-    const exact = roll(need200(), [1, 1, 3, 4, 6]); // shows exactly 200
-    expect(exact.phase).toBe("choosing");
-    expect(keep(exact, [0, 1])).toMatchObject({ turnPoints: 200 });
-    expect(keep(exact, [0])).toMatchObject({ turnPoints: 100 });
+  it("a roll that scores exactly the room sets aside every scoring die and banks by itself", () => {
+    const exact = roll(need200(), [1, 1, 3, 4, 6]);
+    expect(exact).toMatchObject({ phase: "banked", turnPoints: 200, diceToRoll: 3 });
+    expect(exact.kept).toEqual([{ faces: [1, 1], points: 200, combos: expect.any(Array) }]);
+  });
+
+  it("the automatic bank still needs the opening minimum", () => {
+    const s = roll(startTurn({ limits: { maxTurnPoints: 200, minBank: 350 } }), [1, 1, 3, 4, 6]);
+    expect(s.phase).toBe("choosing");
+  });
+
+  it("a roll that scores less than the room is the player's to pick from", () => {
     const under = roll(need200(), [1, 5, 3, 3, 6]); // shows 150
     expect(keep(under, [1])).toMatchObject({ turnPoints: 50 });
   });
@@ -139,7 +146,6 @@ describe("the exact roll rule", () => {
   });
 
   it("the hint picks the whole roll", () => {
-    expect(bestAllowedSelection(roll(need200(), [1, 1, 3, 4, 6]))).toEqual({ indices: [0, 1], points: 200 });
     expect(bestAllowedSelection(roll(need200(), [1, 5, 3, 3, 6]))).toEqual({ indices: [0, 1], points: 150 });
   });
 });

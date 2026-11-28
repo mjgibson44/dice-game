@@ -190,10 +190,13 @@ describe("winning on exactly 10,000", () => {
     expectTurnLost(ok(roll(g, [1, 1, 4, 6]))); // 200 showing: one 1 would leave 50, but every die counts
   });
 
-  it("lands on 10,000 when the whole roll scores exactly what's needed", () => {
-    let g = rollKeep(at9800(), [1, 1, 3, 4, 6], [0, 1]); // the roll shows exactly 200
-    g = ok(bankTurn(g));
+  it("a roll that scores exactly what's needed wins straight away, with no keep or bank", () => {
+    const g = ok(roll(at9800(), [1, 1, 3, 4, 6])); // the roll shows exactly 200
     expect(g.phase).toBe("finished");
+    expect(g.endReason).toBe("target");
+    expect(g.turn).toMatchObject({ phase: "banked", turnPoints: 200 });
+    expect(g.turn?.kept.at(-1)).toMatchObject({ faces: [1, 1], points: 200 });
+    expect(g.history.at(-1)).toMatchObject({ playerId: "A", outcome: "banked", points: 200 });
     expect(g.winnerId).toBe("A");
     expect(g.players[0]?.score).toBe(10_000);
   });
@@ -201,17 +204,27 @@ describe("winning on exactly 10,000", () => {
   it("plays out a finish over three rolls: a 1, then a 5, then a single 5 to win", () => {
     let g = needs100(); // 9900
     g = rollKeep(g, [5, 2, 2, 6], [0]); // 9950, three dice left
-    g = rollKeep(g, [5, 2, 3], [0]); // a single 5 -> 10,000
-    g = ok(bankTurn(g));
+    g = ok(roll(g, [5, 2, 3])); // a single 5 -> 10,000, and the game ends by itself
     expect(g.phase).toBe("finished");
     expect(g.winnerId).toBe("A");
     expect(g.players[0]?.score).toBe(10_000);
   });
 
-  it("can set aside less than a roll that scores exactly what's needed, and roll on", () => {
-    const g = ok(roll(needs100(), [5, 5, 2, 3])); // shows 100: two 5s land on it exactly
-    expect(keep(g, [0, 1])).toMatchObject({ ok: true });
-    expect(keep(g, [0])).toMatchObject({ ok: true }); // or just one, and roll on
+  it("needing 100, two 5s win straight away", () => {
+    const g = ok(roll(needs100(), [5, 5, 2, 3]));
+    expect(g.phase).toBe("finished");
+    expect(g.winnerId).toBe("A");
+    expect(g.players[0]?.score).toBe(10_000);
+  });
+
+  it("carrying on from live dice, a roll that lands on 10,000 wins straight away", () => {
+    let g = newGame(["A", "B"], { A: onBoard, B: { score: 9400, onBoard: true } });
+    g = rollKeep(g, [5, 5, 5, 2, 3], [0, 1, 2]); // A sets aside 500, two dice left
+    g = ok(chooseStart(next(ok(bankTurn(g))), "continue")); // B takes the 500: 100 more to win
+    g = ok(roll(g, [1, 3]));
+    expect(g.phase).toBe("finished");
+    expect(g.winnerId).toBe("B");
+    expect(g.players[1]?.score).toBe(10_000);
   });
 
   it("live dice are dead when they'd leave no room under 10,000", () => {
@@ -223,8 +236,7 @@ describe("winning on exactly 10,000", () => {
   });
 
   it("the game can't continue after someone wins", () => {
-    let g = rollKeep(at9800(), [1, 1, 3, 4, 6], [0, 1]);
-    g = ok(bankTurn(g));
+    const g = ok(roll(at9800(), [1, 1, 3, 4, 6]));
     expect(g.phase).toBe("finished");
     expect(nextTurn(g).ok).toBe(false);
   });
@@ -290,8 +302,7 @@ describe("skipping and removing players", () => {
   });
 
   it("a game won normally says so", () => {
-    let g = rollKeep(newGame(["A", "B"], { A: { score: 9800, onBoard: true } }), [1, 1, 3, 4, 6], [0, 1]);
-    g = ok(bankTurn(g));
+    const g = ok(roll(newGame(["A", "B"], { A: { score: 9800, onBoard: true } }), [1, 1, 3, 4, 6]));
     expect(g.endReason).toBe("target");
   });
 });

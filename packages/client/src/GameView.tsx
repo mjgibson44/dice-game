@@ -6,6 +6,7 @@
 
 import {
   bankBlocker,
+  bestSelection,
   currentPlayer,
   DICE_PER_TURN,
   liveDiceBlocker,
@@ -91,6 +92,8 @@ export function GameView(props: GameViewProps) {
 
   const lastRecord = game.history.at(-1);
   const turnOver = game.phase === "turn-over";
+  const won = game.phase === "finished" && game.endReason === "target";
+  const winningIndices = won && turn?.roll ? (bestSelection(turn.roll)?.indices ?? []) : [];
   const live = game.live;
   const liveFromName = live ? nameOf(live.fromPlayerId) : null;
 
@@ -193,7 +196,14 @@ export function GameView(props: GameViewProps) {
               )}
             </div>
 
-            {turn.phase === "banked" ? (
+            {won && turn.roll ? (
+              // The winning roll, with the dice that scored it lit up.
+              <div className="dice-row" key={rollId}>
+                {turn.roll.map((face, i) => (
+                  <Die key={i} face={face} rolling selected={winningIndices.includes(i)} hinted={false} />
+                ))}
+              </div>
+            ) : turn.phase === "banked" ? (
               <div className="dice-row placeholder">
                 {game.players.length > 1 && liveDiceBlocker(nextPlayer, turn.turnPoints, game.config) === "no-room"
                   ? `${nameOf(nextPlayer.id)} can't build on ${fmt(turn.turnPoints)}: it would go over ${fmt(target)}`
@@ -257,6 +267,11 @@ export function GameView(props: GameViewProps) {
                 </p>
               )}
               {turnOver && lastRecord?.outcome === "banked" && <p className="good">Banked {fmt(lastRecord.points)}.</p>}
+              {won && (
+                <p className="good win-line">
+                  Exactly {fmt(target)}! {isMe || (meId === null && player.name === "You") ? "You win!" : `${player.name} wins!`}
+                </p>
+              )}
               {turn.phase === "ready" && turn.kept.length > 0 && turn.diceToRoll === DICE_PER_TURN && (
                 <p className="good">Hot dice! Every die scored. Pick up all five and keep going.</p>
               )}
@@ -335,6 +350,30 @@ export function GameView(props: GameViewProps) {
  * you online, and hides after 3 seconds or on a tap. It sits inside the
  * table, so the dice and buttons stay usable the whole time.
  */
+/** How long the winning roll stays on the table before the results screen. */
+const WIN_REVEAL_MS = 3500;
+
+/**
+ * Whether to show the results screen. A game won by a roll first leaves the
+ * winning dice on the table for a moment; a game that was already over when
+ * the screen opened, or that ended any other way, goes straight to results.
+ */
+export function useShowResults(game: GameState | null | undefined): boolean {
+  const finished = game?.phase === "finished";
+  const reveal = finished && game.endReason === "target";
+  const [revealed, setRevealed] = useState(finished);
+  useEffect(() => {
+    if (!finished) {
+      setRevealed(false);
+      return;
+    }
+    if (revealed || !reveal) return;
+    const timer = setTimeout(() => setRevealed(true), WIN_REVEAL_MS);
+    return () => clearTimeout(timer);
+  }, [finished, reveal, revealed]);
+  return finished && (revealed || !reveal);
+}
+
 function useYourTurnCard(myTurn: boolean, turnNumber: number) {
   const [shownFor, setShownFor] = useState<number | null>(null);
   useEffect(() => {
@@ -389,7 +428,7 @@ export function RulesPanel({ game }: { game: GameState }) {
         <li>Win by hitting exactly {fmt(target)}</li>
         <li>
           Near {fmt(target)}, every scoring die in a roll counts, chosen or not. A roll that scores more than you need
-          ends your turn with nothing.
+          ends your turn with nothing; one that scores exactly what you need wins on the spot.
         </li>
       </ul>
     </details>

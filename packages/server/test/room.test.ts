@@ -202,8 +202,7 @@ describe("playing", () => {
     room.game = { ...room.game!, players: room.game!.players.map((p, i) => (i === 0 ? { ...p, score: 9800, onBoard: true } : p)) };
     room.game = { ...room.game, turn: { ...room.game.turn!, limits: { maxTurnPoints: 200, minBank: 0 } } };
     script(1, 1, 3, 4, 6);
-    ok(room.roll(a.id, []));
-    ok(room.bank(a.id, [0, 1]));
+    ok(room.roll(a.id, [])); // shows exactly 200: the game ends without a bank
     expect(room.status).toBe("finished");
     expect(room.game?.winnerId).toBe(a.id);
     expect(room.view().pauseRemainingMs).toBeNull();

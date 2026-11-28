@@ -7,7 +7,7 @@ import { currentPlayer, MAX_NAME_LENGTH, MIN_PLAYERS, type RoomView } from "@dic
 import { useEffect, useRef, useState } from "react";
 import { ConfirmDialog } from "../ConfirmDialog.tsx";
 import { GameOver } from "../GameOver.tsx";
-import { GameView, HistoryPanel, MenuSheet, RulesPanel, SoundSettings } from "../GameView.tsx";
+import { GameView, HistoryPanel, MenuSheet, RulesPanel, SoundSettings, useShowResults } from "../GameView.tsx";
 import { AUTO_JOIN_KEY, useSavedName } from "../Home.tsx";
 import { connection, loadSession, useConnection } from "./connection.ts";
 import { voice, useVoice } from "./voice.ts";
@@ -53,6 +53,7 @@ export function OnlineRoom({ code, onHome }: OnlineRoomProps) {
   }
 
   const room = state.room?.code === code ? state.room : null;
+  const showResults = useShowResults(room?.game);
   const seated = room && state.me && room.members.some((m) => m.id === state.me);
 
   if (state.fatal) {
@@ -77,10 +78,10 @@ export function OnlineRoom({ code, onHome }: OnlineRoomProps) {
     <>
       {state.status === "reconnecting" && <div className="banner">Reconnecting…</div>}
       {room.status === "lobby" && <Lobby room={room} me={me} onLeave={leave} error={state.error} />}
-      {room.status === "playing" && (
+      {(room.status === "playing" || (room.status === "finished" && room.game && !showResults)) && (
         <OnlineGame room={room} me={me} receivedAt={state.roomReceivedAt} error={state.error} onLeave={leave} />
       )}
-      {room.status === "finished" && room.game && (
+      {room.status === "finished" && room.game && showResults && (
         <GameOver
           game={room.game}
           meId={me}
