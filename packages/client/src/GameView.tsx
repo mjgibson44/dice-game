@@ -8,7 +8,6 @@ import {
   bankBlocker,
   currentPlayer,
   DICE_PER_TURN,
-  keepProblem,
   liveDiceBlocker,
   rollPoints,
   scoreSelection,
@@ -70,8 +69,11 @@ export function GameView(props: GameViewProps) {
   const selected = props.selected.filter((i) => i < rollLength);
   const selectedFaces = choosing && turn.roll ? selected.map((i) => turn.roll![i]!) : [];
   const selection = selectedFaces.length ? scoreSelection(selectedFaces) : null;
-  const selectionProblem = selection !== null && turn !== null ? keepProblem(turn, selection.points) : null;
-  const validSelection = selection !== null && selectionProblem === null;
+  const validSelection = selection !== null;
+  // What the player still needed when they threw the current roll (a crap-out zeroes turnPoints, so rebuild it).
+  const neededBeforeRoll = turn
+    ? target - player.score - turn.inheritedPoints - turn.kept.reduce((sum, group) => sum + group.points, 0)
+    : 0;
 
   const diceAfterKeep = turn ? turn.diceToRoll - selected.length || DICE_PER_TURN : DICE_PER_TURN;
   const pendingPoints = (turn?.turnPoints ?? 0) + (validSelection ? selection.points : 0);
@@ -247,12 +249,11 @@ export function GameView(props: GameViewProps) {
               {turn.phase === "crapped-out" && turn.crapOutReason === "no-score" && (
                 <p className="bad">Crapped out! Nothing scored, so this turn is worth 0.</p>
               )}
-              {turn.phase === "crapped-out" && turn.crapOutReason === "over-target" && (
-                <p className="bad">Crapped out! Every scoring choice would go over {fmt(target)}.</p>
-              )}
-              {turn.phase === "crapped-out" && turn.crapOutReason === "not-exact" && turn.roll && (
+              {/* Anything but "no-score" is an over-the-target roll (older saved turns may carry a retired reason). */}
+              {turn.phase === "crapped-out" && turn.crapOutReason !== "no-score" && turn.roll && (
                 <p className="bad">
-                  Crapped out! To land on {fmt(target)} every scoring die counts, and this roll scores {fmt(rollPoints(turn.roll))}.
+                  Crapped out! Every scoring die counts, and this roll scores {fmt(rollPoints(turn.roll))}: more than the{" "}
+                  {fmt(neededBeforeRoll)} needed to land on {fmt(target)}.
                 </p>
               )}
               {turnOver && lastRecord?.outcome === "banked" && <p className="good">Banked {fmt(lastRecord.points)}.</p>}
@@ -263,12 +264,6 @@ export function GameView(props: GameViewProps) {
                 <p>{myTurn ? "Tap the dice you want to set aside." : `${player.name} is choosing dice…`}</p>
               )}
               {choosing && selected.length > 0 && !selection && <p className="bad">Every die set aside has to score.</p>}
-              {choosing && selectionProblem === "over-target" && <p className="bad">That would go over {fmt(target)}.</p>}
-              {choosing && selectionProblem === "not-exact" && (
-                <p className="bad">
-                  To land on {fmt(target)}, every scoring die counts: this roll scores {fmt(rollPoints(turn.roll!))}.
-                </p>
-              )}
               {choosing && validSelection && <p className="selection-points">+{fmt(selection.points)}</p>}
               {choosing && validSelection && selected.length === turn.diceToRoll && (
                 <p className="good">Every die scores: rolling on picks all five back up.</p>
@@ -393,8 +388,8 @@ export function RulesPanel({ game }: { game: GameState }) {
         <li>After a bank, the next player may carry on from those points with the dice left, or start fresh</li>
         <li>Win by hitting exactly {fmt(target)}</li>
         <li>
-          On the roll that lands on {fmt(target)}, every scoring die counts, chosen or not. If the roll scores more than
-          you need, you can only set aside less and keep rolling.
+          Near {fmt(target)}, every scoring die in a roll counts, chosen or not. A roll that scores more than you need
+          ends your turn with nothing.
         </li>
       </ul>
     </details>

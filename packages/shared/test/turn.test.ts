@@ -6,7 +6,6 @@ import {
   bestAllowedSelection,
   isTurnOver,
   keepDice,
-  keepProblem,
   rollDice,
   rollPoints,
   startTurn,
@@ -118,20 +117,29 @@ describe("the exact roll rule", () => {
     expect(rollPoints([2, 3, 4, 6, 6])).toBe(0);
   });
 
-  it("only blocks landing exactly on the target when the roll scores more", () => {
-    const s = roll(need200(), [1, 1, 5, 4, 4]);
-    expect(keepProblem(s, 150)).toBeNull();
-    expect(keepProblem(s, 200)).toBe("not-exact");
-    expect(keepProblem(s, 250)).toBe("over-target");
+  it("a roll that scores more than the room ends the turn, even if a pick would fit", () => {
+    // 250 showing with 200 needed: the two 1s can't be picked out.
+    expect(roll(need200(), [1, 1, 5, 4, 4])).toMatchObject({ phase: "crapped-out", crapOutReason: "over-target", turnPoints: 0 });
+    // 150 needed, 200 showing: no pick lands on 150, and setting aside one 1 isn't allowed either.
+    const need150 = startTurn({ limits: { maxTurnPoints: 150, minBank: 0 } });
+    expect(roll(need150, [1, 1, 4, 4, 6])).toMatchObject({ phase: "crapped-out", crapOutReason: "over-target" });
+  });
+
+  it("a roll that scores the room or less is the player's to pick from", () => {
+    const exact = roll(need200(), [1, 1, 3, 4, 6]); // shows exactly 200
+    expect(exact.phase).toBe("choosing");
+    expect(keep(exact, [0, 1])).toMatchObject({ turnPoints: 200 });
+    expect(keep(exact, [0])).toMatchObject({ turnPoints: 100 });
+    const under = roll(need200(), [1, 5, 3, 3, 6]); // shows 150
+    expect(keep(under, [1])).toMatchObject({ turnPoints: 50 });
   });
 
   it("has no effect without a target", () => {
-    const s = roll(startTurn(), [1, 1, 5, 4, 4]);
-    expect(keepProblem(s, 200)).toBeNull();
+    expect(roll(startTurn(), [1, 1, 1, 5, 5]).phase).toBe("choosing");
   });
 
-  it("the hint picks the best selection the rule allows", () => {
-    expect(bestAllowedSelection(roll(need200(), [1, 1, 5, 4, 4]))).toEqual({ indices: [0, 2], points: 150 });
+  it("the hint picks the whole roll", () => {
     expect(bestAllowedSelection(roll(need200(), [1, 1, 3, 4, 6]))).toEqual({ indices: [0, 1], points: 200 });
+    expect(bestAllowedSelection(roll(need200(), [1, 5, 3, 3, 6]))).toEqual({ indices: [0, 1], points: 150 });
   });
 });

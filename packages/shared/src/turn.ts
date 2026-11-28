@@ -17,11 +17,10 @@ import { bestSelection, DICE_PER_TURN, scoreSelection, type Combo, type Face } f
 export type TurnPhase = "ready" | "choosing" | "crapped-out" | "banked";
 
 /**
- * "over-target": every scoring choice would go over the target.
- * "not-exact": the roll would only finish the game by leaving scoring dice
- * behind, but on the roll that lands on the target every scoring die counts.
+ * "over-target": the roll scores more than the player needs to reach the
+ * target. Every scoring die in a roll counts, so they can't pick out fewer.
  */
-export type CrapOutReason = "no-score" | "over-target" | "not-exact";
+export type CrapOutReason = "no-score" | "over-target";
 
 export interface KeptGroup {
   faces: Face[];
@@ -84,17 +83,6 @@ export function rollDice(count: number, random: () => number = Math.random): Fac
   return Array.from({ length: count }, () => (Math.floor(random() * 6) + 1) as Face);
 }
 
-/** The fewest points any valid selection from this roll is worth, or null if nothing scores. */
-export function cheapestSelectionPoints(roll: readonly number[]): number | null {
-  let cheapest: number | null = null;
-  for (let mask = 1; mask < 1 << roll.length; mask++) {
-    const dice = roll.filter((_, i) => mask & (1 << i));
-    const scored = scoreSelection(dice);
-    if (scored && (cheapest === null || scored.points < cheapest)) cheapest = scored.points;
-  }
-  return cheapest;
-}
-
 /** Points still allowed this turn before going over the target. */
 export function pointsRoom(state: TurnState): number {
   const max = state.limits.maxTurnPoints;
@@ -106,25 +94,11 @@ export function rollPoints(roll: readonly number[]): number {
   return bestSelection(roll)?.points ?? 0;
 }
 
-export type KeepProblem = "over-target" | "not-exact";
-
 /**
- * Whether setting aside `points` from the current roll is allowed under the
- * target. Points that stay under the target are fine. Landing exactly on the
- * target only counts when the whole roll scores exactly that much: a player
- * can't leave scoring dice behind to finish (the "exact roll" rule).
- */
-export function keepProblem(state: TurnState, points: number): KeepProblem | null {
-  const room = pointsRoom(state);
-  if (points > room) return "over-target";
-  if (points === room && state.roll && rollPoints(state.roll) !== room) return "not-exact";
-  return null;
-}
-
-/**
- * Apply a roll. The turn ends with zero if nothing scores, or if no selection
- * is allowed: everything would go over the target, or the only way to land
- * on it leaves scoring dice behind.
+ * Apply a roll. The turn ends with zero if nothing scores, or if the roll
+ * scores more than the player needs to reach the target: every scoring die
+ * counts, chosen or not, so a roll can't be trimmed down to fit (the "exact
+ * roll" rule). A roll that scores the room or less is the player's to pick from.
  */
 export function applyRoll(state: TurnState, faces: readonly Face[]): TurnResult {
   if (state.phase !== "ready") return { ok: false, error: "You can't roll right now." };
@@ -132,16 +106,8 @@ export function applyRoll(state: TurnState, faces: readonly Face[]): TurnResult 
     return { ok: false, error: `Expected ${state.diceToRoll} dice, got ${faces.length}.` };
   }
   const roll = [...faces];
-  const cheapest = cheapestSelectionPoints(roll);
-  const room = pointsRoom(state);
-  const reason: CrapOutReason | null =
-    cheapest === null
-      ? "no-score"
-      : cheapest < room || rollPoints(roll) === room
-        ? null
-        : cheapest > room
-          ? "over-target"
-          : "not-exact";
+  const points = rollPoints(roll);
+  const reason: CrapOutReason | null = points === 0 ? "no-score" : points > pointsRoom(state) ? "over-target" : null;
   if (reason) {
     return { ok: true, state: { ...state, phase: "crapped-out", roll, turnPoints: 0, crapOutReason: reason } };
   }
@@ -149,9 +115,8 @@ export function applyRoll(state: TurnState, faces: readonly Face[]): TurnResult 
 }
 
 /**
- * Set aside the dice at `indices` of the current roll. All of them must score,
- * and together they can't take the player over the target. If that uses up
- * every die, the player picks all five back up (hot dice).
+ * Set aside the dice at `indices` of the current roll. All of them must score.
+ * If that uses up every die, the player picks all five back up (hot dice).
  */
 export function keepDice(state: TurnState, indices: readonly number[]): TurnResult {
   if (state.phase !== "choosing" || !state.roll) {
@@ -170,15 +135,9 @@ export function keepDice(state: TurnState, indices: readonly number[]): TurnResu
       error: indices.length === 0 ? "Set aside at least one scoring die." : "Every die you set aside has to score.",
     };
   }
-  const problem = keepProblem(state, scored.points);
-  if (problem === "over-target") {
-    return { ok: false, error: "That would take you over the target. Set aside fewer points." };
-  }
-  if (problem === "not-exact") {
-    return {
-      ok: false,
-      error: `To land on the target, every scoring die in the roll counts, and this roll scores ${rollPoints(roll)}.`,
-    };
+  // A roll that scores more than the room never reaches "choosing", so this only guards odd state.
+  if (scored.points > pointsRoom(state)) {
+    return { ok: false, error: "That would take you over the target." };
   }
 
   const remaining = state.diceToRoll - faces.length;
@@ -196,7 +155,7 @@ export function keepDice(state: TurnState, indices: readonly number[]): TurnResu
   };
 }
 
-/** The highest-scoring selection the player is allowed to set aside, or null if there's none. */
+/** The highest-scoring selection the player can set aside, or null if there's none. */
 export function bestAllowedSelection(state: TurnState): { indices: number[]; points: number } | null {
   const roll = state.roll;
   if (state.phase !== "choosing" || !roll) return null;
@@ -204,7 +163,7 @@ export function bestAllowedSelection(state: TurnState): { indices: number[]; poi
   for (let mask = 1; mask < 1 << roll.length; mask++) {
     const indices = roll.map((_, i) => i).filter((i) => mask & (1 << i));
     const scored = scoreSelection(indices.map((i) => roll[i]!));
-    if (!scored || keepProblem(state, scored.points)) continue;
+    if (!scored || scored.points > pointsRoom(state)) continue;
     if (!best || scored.points > best.points || (scored.points === best.points && indices.length > best.indices.length)) {
       best = { indices, points: scored.points };
     }
