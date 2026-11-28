@@ -5,6 +5,7 @@
  */
 
 import {
+  TURN_OVER_PAUSE_MS,
   bankBlocker,
   bestSelection,
   currentPlayer,
@@ -34,6 +35,8 @@ export interface GameViewProps {
   /** When the finished turn on show passes to the next player (a Date.now() time), or null. */
   pauseEndsAt: number | null;
   canSkipPause: boolean;
+  /** After a winning roll: when the results screen takes over by itself, and how to go now. */
+  winReveal?: WinReveal;
   /** Players who have dropped off (online only). */
   awayIds?: ReadonlySet<string>;
   error: string | null;
@@ -98,6 +101,8 @@ export function GameView(props: GameViewProps) {
   const liveFromName = live ? nameOf(live.fromPlayerId) : null;
 
   const secondsLeft = useSecondsLeft(pauseEndsAt);
+  const winEndsAt = props.winReveal?.endsAt ?? null;
+  const winSecondsLeft = useSecondsLeft(winEndsAt);
   const showTurnCard = useYourTurnCard(isMe && (game.phase === "playing" || game.phase === "deciding"), game.turnNumber);
   useGameSounds(game, rollId, meId);
 
@@ -319,6 +324,17 @@ export function GameView(props: GameViewProps) {
             <span>{awayIds?.has(player.id) ? `Waiting for ${player.name} to come back…` : `${player.name}'s turn`}</span>
           </div>
         )}
+        {won && winEndsAt !== null && (
+          <button
+            type="button"
+            className="primary countdown"
+            style={{ "--pause": `${Math.max(0, winEndsAt - Date.now())}ms` } as CSSProperties}
+            onClick={props.winReveal?.skip}
+          >
+            <span>See the results</span>
+            <span className="sub">Going automatically in {winSecondsLeft}s · tap to go now</span>
+          </button>
+        )}
         {turnOver && (
           <button
             type="button"
@@ -350,28 +366,41 @@ export function GameView(props: GameViewProps) {
  * you online, and hides after 3 seconds or on a tap. It sits inside the
  * table, so the dice and buttons stay usable the whole time.
  */
-/** How long the winning roll stays on the table before the results screen. */
-const WIN_REVEAL_MS = 3500;
+export interface WinReveal {
+  /** When the results screen takes over by itself (a Date.now() time), or null when not waiting. */
+  endsAt: number | null;
+  /** Go to the results screen now. */
+  skip: () => void;
+}
 
 /**
  * Whether to show the results screen. A game won by a roll first leaves the
- * winning dice on the table for a moment; a game that was already over when
- * the screen opened, or that ended any other way, goes straight to results.
+ * winning dice on the table for the same pause as the end of a turn, with a
+ * button to go on sooner. A game that was already over when the screen
+ * opened, or that ended any other way, goes straight to results. Each device
+ * counts down on its own, so one player tapping on doesn't move the others.
  */
-export function useShowResults(game: GameState | null | undefined): boolean {
+export function useShowResults(game: GameState | null | undefined): { showResults: boolean; winReveal: WinReveal } {
   const finished = game?.phase === "finished";
   const reveal = finished && game.endReason === "target";
   const [revealed, setRevealed] = useState(finished);
+  const [endsAt, setEndsAt] = useState<number | null>(null);
   useEffect(() => {
     if (!finished) {
       setRevealed(false);
+      setEndsAt(null);
       return;
     }
     if (revealed || !reveal) return;
-    const timer = setTimeout(() => setRevealed(true), WIN_REVEAL_MS);
+    setEndsAt(Date.now() + TURN_OVER_PAUSE_MS);
+    const timer = setTimeout(() => setRevealed(true), TURN_OVER_PAUSE_MS);
     return () => clearTimeout(timer);
   }, [finished, reveal, revealed]);
-  return finished && (revealed || !reveal);
+  const waiting = finished && reveal && !revealed;
+  return {
+    showResults: finished && !waiting,
+    winReveal: { endsAt: waiting ? endsAt : null, skip: () => setRevealed(true) },
+  };
 }
 
 function useYourTurnCard(myTurn: boolean, turnNumber: number) {

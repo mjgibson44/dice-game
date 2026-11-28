@@ -7,7 +7,7 @@ import { currentPlayer, MAX_NAME_LENGTH, MIN_PLAYERS, type RoomView } from "@dic
 import { useEffect, useRef, useState } from "react";
 import { ConfirmDialog } from "../ConfirmDialog.tsx";
 import { GameOver } from "../GameOver.tsx";
-import { GameView, HistoryPanel, MenuSheet, RulesPanel, SoundSettings, useShowResults } from "../GameView.tsx";
+import { GameView, HistoryPanel, MenuSheet, RulesPanel, SoundSettings, useShowResults, type WinReveal } from "../GameView.tsx";
 import { AUTO_JOIN_KEY, useSavedName } from "../Home.tsx";
 import { connection, loadSession, useConnection } from "./connection.ts";
 import { voice, useVoice } from "./voice.ts";
@@ -53,7 +53,7 @@ export function OnlineRoom({ code, onHome }: OnlineRoomProps) {
   }
 
   const room = state.room?.code === code ? state.room : null;
-  const showResults = useShowResults(room?.game);
+  const { showResults, winReveal } = useShowResults(room?.game);
   const seated = room && state.me && room.members.some((m) => m.id === state.me);
 
   if (state.fatal) {
@@ -79,7 +79,7 @@ export function OnlineRoom({ code, onHome }: OnlineRoomProps) {
       {state.status === "reconnecting" && <div className="banner">Reconnecting…</div>}
       {room.status === "lobby" && <Lobby room={room} me={me} onLeave={leave} error={state.error} />}
       {(room.status === "playing" || (room.status === "finished" && room.game && !showResults)) && (
-        <OnlineGame room={room} me={me} receivedAt={state.roomReceivedAt} error={state.error} onLeave={leave} />
+        <OnlineGame room={room} me={me} winReveal={winReveal} receivedAt={state.roomReceivedAt} error={state.error} onLeave={leave} />
       )}
       {room.status === "finished" && room.game && showResults && (
         <GameOver
@@ -255,12 +255,13 @@ function Lobby({ room, me, onLeave, error }: { room: RoomView; me: string; onLea
 interface OnlineGameProps {
   room: RoomView;
   me: string;
+  winReveal: WinReveal;
   receivedAt: number;
   error: string | null;
   onLeave: () => void;
 }
 
-function OnlineGame({ room, me, receivedAt, error, onLeave }: OnlineGameProps) {
+function OnlineGame({ room, me, winReveal, receivedAt, error, onLeave }: OnlineGameProps) {
   const game = room.game!;
   // Tagged with the roll it belongs to, so a new roll clears it straight away.
   const [picked, setPicked] = useState<{ roll: number; indices: number[] }>({ roll: -1, indices: [] });
@@ -298,6 +299,7 @@ function OnlineGame({ room, me, receivedAt, error, onLeave }: OnlineGameProps) {
         rollId={room.rollCount}
         pauseEndsAt={pauseEndsAt}
         canSkipPause={current.id === me || upNext.id === me}
+        winReveal={winReveal}
         awayIds={awayIds}
         error={error}
         label={`Game ${room.code} · Turn ${game.turnNumber}`}

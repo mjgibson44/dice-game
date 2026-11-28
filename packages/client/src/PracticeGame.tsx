@@ -19,7 +19,7 @@ import {
 } from "@dice-game/shared";
 import { useEffect, useState } from "react";
 import { GameOver } from "./GameOver.tsx";
-import { fmt, GameView, HistoryPanel, MenuSheet, RulesPanel, SoundSettings, useShowResults } from "./GameView.tsx";
+import { fmt, GameView, HistoryPanel, MenuSheet, RulesPanel, SoundSettings, useShowResults, type WinReveal } from "./GameView.tsx";
 
 function parseDigits(text: string): Face[] | null {
   const digits = text.match(/[1-6]/g);
@@ -28,7 +28,7 @@ function parseDigits(text: string): Face[] | null {
 
 export function PracticeGame({ onHome }: { onHome: () => void }) {
   const [game, setGame] = useState<GameState | null>(null);
-  const showResults = useShowResults(game);
+  const { showResults, winReveal } = useShowResults(game);
   if (!game) return <SetupScreen onStart={setGame} onHome={onHome} />;
   if (showResults) {
     return (
@@ -40,7 +40,7 @@ export function PracticeGame({ onHome }: { onHome: () => void }) {
       />
     );
   }
-  return <PracticeTable game={game} setGame={setGame} onQuit={() => setGame(null)} />;
+  return <PracticeTable game={game} setGame={setGame} winReveal={winReveal} onQuit={() => setGame(null)} />;
 }
 
 function SetupScreen({ onStart, onHome }: { onStart: (g: GameState) => void; onHome: () => void }) {
@@ -90,10 +90,11 @@ function SetupScreen({ onStart, onHome }: { onStart: (g: GameState) => void; onH
 interface PracticeTableProps {
   game: GameState;
   setGame: (g: GameState) => void;
+  winReveal: WinReveal;
   onQuit: () => void;
 }
 
-function PracticeTable({ game, setGame, onQuit }: PracticeTableProps) {
+function PracticeTable({ game, setGame, winReveal, onQuit }: PracticeTableProps) {
   const [selected, setSelected] = useState<number[]>([]);
   const [rollId, setRollId] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -206,6 +207,7 @@ function PracticeTable({ game, setGame, onQuit }: PracticeTableProps) {
         rollId={rollId}
         pauseEndsAt={pauseEndsAt}
         canSkipPause
+        winReveal={winReveal}
         error={error}
         hintIndices={hint?.indices ?? null}
         label={`Practice · Turn ${game.turnNumber}`}
