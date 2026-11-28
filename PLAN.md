@@ -50,11 +50,14 @@ Several combos can be set aside from the same roll (e.g. three 4s + a 1 + a 5 = 
 - You can't set aside dice that would take you over 10,000.
 - **Exact roll:** every scoring die in a roll counts, chosen or not. You can't pick out
   dice to finish, or to stay under: a roll that scores more than you need ends the turn
-  with nothing. A roll that scores what you need or less is yours to pick from as usual.
+  with nothing. A roll that scores exactly what you need wins on the spot: its dice are
+  set aside and banked for you, with no keep or bank to tap. A roll that scores less is
+  yours to pick from as usual.
   - Needing 100, two 1s (200) end the turn: one of them can't be picked out to win.
     So does 1, 1, 5 (250): the 5 can't be kept to roll on.
   - Needing 100, a lone 5 (no other 5s or 1s) can be kept, and you roll again needing 50.
   - Needing 50, a single 5 wins; two 5s (100) end the turn.
+  - Needing 100, two 5s (100) win straight away.
   - At 9,800, rolling 1, 1, 5, 4, 4 (250) ends the turn. So does 1, 1 when you need 150,
     even though no pick would have landed on 10,000.
 

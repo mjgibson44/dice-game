@@ -19,7 +19,7 @@ import {
 } from "@dice-game/shared";
 import { useEffect, useState } from "react";
 import { GameOver } from "./GameOver.tsx";
-import { fmt, GameView, HistoryPanel, MenuSheet, RulesPanel, SoundSettings } from "./GameView.tsx";
+import { fmt, GameView, HistoryPanel, MenuSheet, RulesPanel, SoundSettings, useShowResults } from "./GameView.tsx";
 
 function parseDigits(text: string): Face[] | null {
   const digits = text.match(/[1-6]/g);
@@ -28,8 +28,9 @@ function parseDigits(text: string): Face[] | null {
 
 export function PracticeGame({ onHome }: { onHome: () => void }) {
   const [game, setGame] = useState<GameState | null>(null);
+  const showResults = useShowResults(game);
   if (!game) return <SetupScreen onStart={setGame} onHome={onHome} />;
-  if (game.phase === "finished") {
+  if (showResults) {
     return (
       <GameOver
         game={game}

@@ -6,6 +6,7 @@
  *   ready ──roll──▶ choosing ──keep──▶ ready ──roll──▶ ...
  *     │                │                 │
  *     │                └─(nothing can be kept)─▶ crapped-out
+ *     ├─(the roll scores exactly what's left to the target: the game is won)─▶ banked
  *     └────────────────bank (after at least one keep)──▶ banked
  *
  * A turn can start fresh (0 points, 5 dice) or carry on from the previous
@@ -98,7 +99,9 @@ export function rollPoints(roll: readonly number[]): number {
  * Apply a roll. The turn ends with zero if nothing scores, or if the roll
  * scores more than the player needs to reach the target: every scoring die
  * counts, chosen or not, so a roll can't be trimmed down to fit (the "exact
- * roll" rule). A roll that scores the room or less is the player's to pick from.
+ * roll" rule). A roll that scores exactly the room is a win: every scoring die
+ * is set aside and the turn banks by itself. A roll that scores less is the
+ * player's to pick from.
  */
 export function applyRoll(state: TurnState, faces: readonly Face[]): TurnResult {
   if (state.phase !== "ready") return { ok: false, error: "You can't roll right now." };
@@ -111,7 +114,13 @@ export function applyRoll(state: TurnState, faces: readonly Face[]): TurnResult 
   if (reason) {
     return { ok: true, state: { ...state, phase: "crapped-out", roll, turnPoints: 0, crapOutReason: reason } };
   }
-  return { ok: true, state: { ...state, phase: "choosing", roll } };
+  const choosing: TurnState = { ...state, phase: "choosing", roll };
+  if (points === pointsRoom(state)) {
+    const winning = bestAllowedSelection(choosing);
+    const kept = winning ? keepDice(choosing, winning.indices) : null;
+    if (kept?.ok && !bankBlocker(kept.state)) return bank(kept.state);
+  }
+  return { ok: true, state: choosing };
 }
 
 /**
