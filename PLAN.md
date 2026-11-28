@@ -151,3 +151,6 @@ npm test           # rules + room tests
 npm run typecheck
 npm run deploy     # build the app and deploy to Cloudflare (needs `npx wrangler login` once)
 ```
+
+Every push to `main` runs the typecheck and tests and then deploys by itself
+(`.github/workflows/deploy.yml`, using the `CLOUDFLARE_API_TOKEN` repository secret).
