@@ -1082,9 +1082,12 @@ button.die {
   padding: 0 12px;
 }
 
+/* Someone else's turn change: grey and not tappable, but the countdown still shows. */
 .actions .countdown:disabled {
   opacity: 1;
-  cursor: default;
+  background: var(--line);
+  color: #c4c4c6;
+  cursor: not-allowed;
 }
 
 .banner {
