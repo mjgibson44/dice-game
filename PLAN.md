@@ -48,18 +48,19 @@ Several combos can be set aside from the same roll (e.g. three 4s + a 1 + a 5 = 
 ### Winning
 - First to score **exactly 10,000** wins.
 - You can't set aside dice that would take you over 10,000.
-- **Exact roll:** every scoring die in a roll counts, chosen or not. You can't pick out
-  dice to finish, or to stay under: a roll that scores more than you need ends the turn
-  with nothing. A roll that scores exactly what you need wins on the spot: its dice are
-  set aside and banked for you, with no keep or bank to tap. A roll that scores less is
-  yours to pick from as usual.
-  - Needing 100, two 1s (200) end the turn: one of them can't be picked out to win.
-    So does 1, 1, 5 (250): the 5 can't be kept to roll on.
-  - Needing 100, a lone 5 (no other 5s or 1s) can be kept, and you roll again needing 50.
-  - Needing 50, a single 5 wins; two 5s (100) end the turn.
-  - Needing 100, two 5s (100) win straight away.
-  - At 9,800, rolling 1, 1, 5, 4, 4 (250) ends the turn. So does 1, 1 when you need 150,
-    even though no pick would have landed on 10,000.
+- **Exact roll:** on the roll that lands on 10,000, every scoring die counts, chosen or
+  not. You can't pick out dice to finish: the whole roll has to score exactly what you
+  need. If it scores more, you can still set aside less and keep rolling. This is the
+  only time an unchosen die scores.
+  - At 9,800, three 1s (1,000) can't be banked: set aside one 1 (100) and roll four
+    dice, hoping for a single 1 or two 5s.
+  - At 9,800, rolling 1, 1, 5, 4, 4 (250) can't finish with the two 1s. Keep the 1, the
+    5, or both, and roll again. Keep the 1 and 5 (150) and roll three dice: then 1, 5, 4
+    craps out, since the 5 alone would make 10,000 but the 1 counts too.
+  - Needing 50, a single 5 wins; two 5s (100) end the turn with nothing.
+- A roll that scores exactly what you need wins on the spot: its dice are set aside and
+  banked for you, with no keep or bank to tap.
+- If no allowed choice is left in a roll, it counts as a crap-out.
 
 ### Open questions
 1. ~~**Two 5s at 9,950**~~: settled by the exact roll rule: the turn ends.
