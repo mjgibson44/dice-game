@@ -163,11 +163,16 @@ export function GameView(props: GameViewProps) {
             </p>
             {myTurn ? (
               <div className="actions inline">
-                <button type="button" className="secondary" onClick={() => props.onChoose("fresh")}>
-                  Start fresh (5 dice)
+                {/* Green stays "roll" everywhere: here it's the fresh start. Taking over someone's points is gold. */}
+                <button type="button" className="primary" onClick={() => props.onChoose("fresh")}>
+                  <span>Roll {DICE_PER_TURN} fresh dice</span>
+                  <span className="sub">Start at 0</span>
                 </button>
-                <button type="button" className="primary" onClick={() => props.onChoose("continue")}>
-                  Carry on from {fmt(live.turnPoints)} ({dice(live.diceToRoll)})
+                <button type="button" className="carry-on" onClick={() => props.onChoose("continue")}>
+                  <span>
+                    Take {liveFromName === "You" ? "your" : `${liveFromName}'s`} {fmt(live.turnPoints)}
+                  </span>
+                  <span className="sub">Roll {dice(live.diceToRoll)} · miss and you get 0</span>
                 </button>
               </div>
             ) : (
