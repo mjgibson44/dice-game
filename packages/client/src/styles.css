@@ -486,6 +486,12 @@ button.die {
   color: var(--ink);
 }
 
+/* Taking over the previous player's points: gold, so it never looks like the green roll button. */
+.carry-on {
+  background: var(--gold);
+  color: var(--bg);
+}
+
 .actions button:active:not(:disabled),
 .big-button:active:not(:disabled),
 .modal-button:active {
@@ -1076,9 +1082,12 @@ button.die {
   padding: 0 12px;
 }
 
+/* Someone else's turn change: grey and not tappable, but the countdown still shows. */
 .actions .countdown:disabled {
   opacity: 1;
-  cursor: default;
+  background: var(--line);
+  color: #c4c4c6;
+  cursor: not-allowed;
 }
 
 .banner {

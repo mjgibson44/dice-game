@@ -163,11 +163,16 @@ export function GameView(props: GameViewProps) {
             </p>
             {myTurn ? (
               <div className="actions inline">
-                <button type="button" className="secondary" onClick={() => props.onChoose("fresh")}>
-                  Start fresh (5 dice)
+                {/* Green stays "roll" everywhere: here it's the fresh start. Taking over someone's points is gold. */}
+                <button type="button" className="primary" onClick={() => props.onChoose("fresh")}>
+                  <span>Roll {DICE_PER_TURN} fresh dice</span>
+                  <span className="sub">Start at 0</span>
                 </button>
-                <button type="button" className="primary" onClick={() => props.onChoose("continue")}>
-                  Carry on from {fmt(live.turnPoints)} ({dice(live.diceToRoll)})
+                <button type="button" className="carry-on" onClick={() => props.onChoose("continue")}>
+                  <span>
+                    Take {liveFromName === "You" ? "your" : `${liveFromName}'s`} {fmt(live.turnPoints)}
+                  </span>
+                  <span className="sub">Roll {dice(live.diceToRoll)} · miss and you get 0</span>
                 </button>
               </div>
             ) : (
@@ -338,32 +343,27 @@ export function GameView(props: GameViewProps) {
           </div>
         )}
         {won && winEndsAt !== null && (
-          <button
-            type="button"
-            className="primary countdown"
-            style={{ "--pause": `${Math.max(0, winEndsAt - Date.now())}ms` } as CSSProperties}
-            onClick={props.winReveal?.skip}
-          >
+          <CountdownButton key="win" endsAt={winEndsAt} onClick={() => props.winReveal?.skip()}>
             <span>See the results</span>
             <span className="sub">Going automatically in {winSecondsLeft}s · tap to go now</span>
-          </button>
+          </CountdownButton>
         )}
         {turnOver && (
-          <button
-            type="button"
-            key={game.turnNumber}
-            className="primary countdown"
-            style={{ "--pause": `${Math.max(0, (pauseEndsAt ?? Date.now()) - Date.now())}ms` } as CSSProperties}
-            onClick={props.onNext}
-            disabled={!canSkipPause}
-          >
+          // Only the player whose turn just ended and the one up next can move play on; everyone else waits it out.
+          <CountdownButton key={game.turnNumber} endsAt={pauseEndsAt} onClick={props.onNext} disabled={!canSkipPause}>
             <span>
-              {game.players.length === 1 ? "Next turn" : nextPlayer.id === meId ? "You're up next" : `Pass to ${nextPlayer.name}`}
+              {game.players.length === 1
+                ? "Next turn"
+                : nextPlayer.id === meId
+                  ? "You're up next"
+                  : canSkipPause
+                    ? `Pass to ${nextPlayer.name}`
+                    : `${nextPlayer.name} is up next`}
             </span>
             <span className="sub">
-              Going automatically in {secondsLeft}s{canSkipPause ? " · tap to go now" : ""}
+              {canSkipPause ? `Going automatically in ${secondsLeft}s · tap to go now` : `Next turn in ${secondsLeft}s`}
             </span>
-          </button>
+          </CountdownButton>
         )}
       </div>
       {/* Always rendered so the buttons don't jump when a hint appears. */}
@@ -379,6 +379,32 @@ export function GameView(props: GameViewProps) {
  * you online, and hides after 3 seconds or on a tap. It sits inside the
  * table, so the dice and buttons stay usable the whole time.
  */
+/**
+ * A button with a bar that drains along its bottom until `endsAt`. The bar's
+ * length is fixed when the button appears: changing it on every re-render
+ * restarts the animation's clock against a shorter time, which made the bar
+ * run out well before the countdown. Give it a new `key` for each countdown.
+ */
+function CountdownButton(props: {
+  endsAt: number | null;
+  onClick: () => void;
+  disabled?: boolean;
+  children: ReactNode;
+}) {
+  const [durationMs] = useState(() => Math.max(0, (props.endsAt ?? Date.now()) - Date.now()));
+  return (
+    <button
+      type="button"
+      className="primary countdown"
+      style={{ "--pause": `${durationMs}ms` } as CSSProperties}
+      onClick={props.onClick}
+      disabled={props.disabled ?? false}
+    >
+      {props.children}
+    </button>
+  );
+}
+
 export interface WinReveal {
   /** When the results screen takes over by itself (a Date.now() time), or null when not waiting. */
   endsAt: number | null;
