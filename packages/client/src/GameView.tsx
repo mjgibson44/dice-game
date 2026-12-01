@@ -134,7 +134,8 @@ export function GameView(props: GameViewProps) {
             {awayIds?.has(p.id) ? (
               <span className="tag away">away</span>
             ) : (
-              !p.onBoard && <span className="tag">not on board</span>
+              // Five cards across leave no room for the long label.
+              !p.onBoard && <span className="tag">{game.players.length >= 5 ? "off board" : "not on board"}</span>
             )}
           </li>
         ))}

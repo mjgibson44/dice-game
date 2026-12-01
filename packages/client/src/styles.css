@@ -127,10 +127,12 @@ input {
   overflow-x: auto;
 }
 
+/* Cards share the row evenly so five fit on a phone; each card is a size container for its score. */
 .scoreboard li {
-  flex: 1 0 auto;
-  min-width: 80px;
-  padding: 7px 10px;
+  flex: 1 1 0;
+  min-width: 0;
+  container-type: inline-size;
+  padding: 7px min(10px, 2vw);
   border-radius: var(--radius);
   border: 2px solid var(--line);
   display: flex;
@@ -156,6 +158,9 @@ input {
 
 .scoreboard .score {
   font-size: 1.2rem;
+  /* Full size when the card has room; shrinks with a narrow card so a score like 9,350 always fits. */
+  font-size: min(1.2rem, 36cqi);
+  white-space: nowrap;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
